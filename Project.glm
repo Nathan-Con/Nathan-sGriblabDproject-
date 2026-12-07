@@ -1,0 +1,352 @@
+//Nathan Conser's GLM code for 430 project 
+//---Make clock --------------------------------------------------------------------------------------------------------------------------------------------------------------------
+// we need to make a clock and have it line up with our excel file (done below) 
+clock {
+    timezone PST+8PDT;
+    starttime '2025-09-01 00:00:00 PST';
+    stoptime '2025-09-02 00:00:00 PST';
+}
+
+// Bring in useful modules ----------------------------------------------------------------------------------------------------------------------------------------------------
+    //modules define many classes related to a specfic thing.
+    //This one defines classes for Homes, HVAC systems, water heaters!!!! and other residetnial appliances
+    module residential;
+    // This one defines input ouput stuff, like recorder, player and collector (what we use a few rows below to get our inputs)
+    module tape;
+    // This one dfines stuff to do power flow calculations.  It has the treplex module. 
+    module powerflow;
+    //Objects below are pulled from the modules. Objects descibe specfic instances of a thing that can react/act on other objects.
+
+
+// --- ZIP LOAD setup -----------------------------------------------------------------------------------------------------------------------------------------------
+// So to do the zipload stuff we need to specify what parts of the impednece, Current and Power are constant. 
+//The easiest way to do all of this is with variables that we can comment out to controll what case to run 
+
+// Case 1 Constant Power 
+#define P_percent=1.0
+#define I_percent=0.0
+#define Z_percent=0.0
+
+
+// Case 2 Constant Current 
+//#define P_percent=0.0
+//#define I_percent=1.0
+//#define Z_percent=0.0
+
+
+// Case 3 Constant impedence
+//#define P_percent=0.0
+//#define I_percent=0.0
+//#define Z_percent=1.0
+
+
+// Case 4  30% power, 30% current, 40% z  
+//#define P_percent=0.3
+//#define I_percent=0.3
+//#define Z_percent=0.4
+
+
+// Make nodes and transformers ----------------------------------------------------------------------------------------------------------------------------------------------------
+//start with a node, this is a swing buss and represents the grid connection. 
+// for nodes you specfiy a name, a bus type , It's phase and voltage
+object node {
+    name grid_bus;
+    bustype SWING;
+    phases A;
+    nominal_voltage 7200.0;
+}
+
+
+// Transformer Configuration specfies the atributes of a transformer
+// You give the spec a name, a connection type, intall type, power rating (KVA), primary voltage, secondary voltage, and impedence
+object transformer_configuration {
+    name xfrm_config_1ph_ct;
+    connect_type SINGLE_PHASE_CENTER_TAPPED;
+    install_type POLETOP;
+    power_rating 50;
+    primary_voltage 7200.0;
+    secondary_voltage 120.0;
+    impedance 0.006+0.0136j;
+}
+
+//Now we make a transformer and how it is connected
+// for transfomers, specify a name, phase, where its from and going and configuration.
+object transformer {
+    name dist_xfrmr;
+    phases AS; //A phase, single 
+    from grid_bus;
+    to secondary_bus;
+    configuration xfrm_config_1ph_ct;
+}
+
+//Make a triplex node for houses 
+// using a triplex node for split phase secondayr side of xfrmr 
+object triplex_node {
+    name secondary_bus;
+    phases AS;
+    nominal_voltage 120.0;
+}
+
+
+
+// NOTE, for houses I was running into a issue with the house_Proifle_1 csvs, got errors from the headers so I deleted those from the CSVs I wound up using. 
+// --- HOUSE 1 ----------------------------------------------------------------------------------------------------------------------------------------------------
+// Triplex load builds a meter for us to measure power from.  Tells us how much power consumed by load attached. 
+// For triplex meter we specify a name, paretn (where its from), phase and nominal voltage 
+object triplex_meter {
+    name meter_house_1;
+    parent secondary_bus;
+    phases AS;
+    nominal_voltage 120.0;
+}
+
+// make a load for our house
+// You need to specficy a name, parent, phase, nominal voltage and a load demand (done by object player)
+// The object player lets us read from the CSV and gives us a non constant load. 
+object triplex_load {
+    name load_house_1;
+    parent meter_house_1;
+    phases AS;
+    nominal_voltage 120.0;
+
+    // Power factor stuff:
+    power_pf_12 0.95;
+    current_pf_12 0.95;
+    impedance_pf_12 0.95;
+
+    //zipload fraction stuff:
+    power_fraction_12 ${P_percent};
+    current_fraction_12 ${I_percent};
+    impedance_fraction_12 ${Z_percent};
+
+
+    object player {
+        property base_power_12;
+        file inputs/house_profile_1.csv; 
+    };
+}
+
+// This lets us add the water heater to the house
+// We also meed to make a house for the water heater to specifty the heating/cooling system, I wasn't getting an actual load without it 
+
+object house {
+    name house1;
+    parent meter_house_1;
+    heating_system_type NONE;
+    cooling_system_type NONE;
+
+// for water heater you need to specfiy a name, partent, location, tank set point (temp tank aims for ferenhiet), tank_volume (gallons), 
+//thermostat_deadband (range where neither heat or cooling starts), Hating element capacity (how fast it adds energy to system), inlet_water temp (degrees, farenhiet),
+//Tank ua ( product of tank installation U-value and surface area), object player lets us get the demand from CSV. 
+//Some values I didnt use here, Height, diameter, outside temperature, air temperature, so the default was used.
+
+object waterheater {
+    name wh_house_1;
+    location INSIDE;
+    tank_setpoint 120.0;
+    tank_volume 50.0;
+    thermostat_deadband 2.0;
+    heating_element_capacity 4.5 kW;
+    inlet_water_temperature 60.0;
+    tank_UA 3.3;
+    tank_height 3.75;
+    
+    object player {
+        property water_demand;
+        file inputs/water_draw_1.csv;
+        };
+    
+};
+};
+
+// --- HOUSE 2 ----------------------------------------------------------------------------------------------------------------------------------------------------
+//make house 2 meter
+object triplex_meter {
+    name meter_house_2;
+    parent secondary_bus;
+    phases AS;
+    nominal_voltage 120.0;
+}
+
+//make house 2 load
+object triplex_load {
+    name load_house_2;
+    parent meter_house_2;
+    phases AS;
+    nominal_voltage 120.0;
+
+    // Power factor stuff:
+    power_pf_12 0.95;
+    current_pf_12 0.95;
+    impedance_pf_12 0.95;
+
+    //zipload fraction stuff:
+    power_fraction_12 ${P_percent};
+    current_fraction_12 ${I_percent};
+    impedance_fraction_12 ${Z_percent};
+
+    object player {
+        property base_power_12;
+        file inputs/house_profile_2.csv;
+    };
+}
+
+//make house 2 water heater 
+object house {
+    name house2;
+    parent meter_house_2;
+    heating_system_type NONE;
+    cooling_system_type NONE;
+
+object waterheater {
+    name wh_house_2;
+    location INSIDE;
+    tank_setpoint 120.0;
+    tank_volume 50.0;
+    thermostat_deadband 2.0;
+    heating_element_capacity 4.5 kW;
+    inlet_water_temperature 60.0;
+    tank_UA 3.3;
+    tank_height 3.75;
+
+    object player {
+        property water_demand;
+        file inputs/water_draw_2.csv;
+    };
+};
+};
+
+// --- HOUSE 3 ----------------------------------------------------------------------------------------------------------------------------------------------------
+//make house 3 meter
+object triplex_meter {
+    name meter_house_3;
+    parent secondary_bus;
+    phases AS;
+    nominal_voltage 120.0;
+}
+
+//make house 3 load 
+object triplex_load {
+    name load_house_3;
+    parent meter_house_3;
+    phases AS;
+    nominal_voltage 120.0;
+    
+    // Power factor stuff:
+    power_pf_12 0.95;
+    current_pf_12 0.95;
+    impedance_pf_12 0.95;
+
+    //zipload fraction stuff:
+    power_fraction_12 ${P_percent};
+    current_fraction_12 ${I_percent};
+    impedance_fraction_12 ${Z_percent};
+
+    object player {
+        property base_power_12;
+        file inputs/house_profile_3.csv;
+    };
+}
+
+//make house 3 water heater 
+object house {
+    name house3;
+    parent meter_house_3;
+    heating_system_type NONE;
+    cooling_system_type NONE;
+
+object waterheater {
+    name wh_house_3;
+    location INSIDE;
+    tank_setpoint 120.0;
+    tank_volume 50.0;
+    thermostat_deadband 2.0;
+    heating_element_capacity 4.5 kW;
+    inlet_water_temperature 60.0;
+    tank_UA 3.3;
+    tank_height 3.75;
+
+    object player {
+        property water_demand;
+        file "inputs/water_draw_3.csv";
+    };
+};
+};
+
+// --- RECORDER SET UP ------------------------------------------------------------------------------------------------------------------------------------------------
+// Add recorder for distribution transformer
+// Recorder lets us save stuff to CSV, the parent is what it is looking at, file name is where it will be saved, 
+// interval specifies how often the recoder should sample in seconds. Went with a minute, then specify all the properties we want to record
+object recorder {
+    parent dist_xfrmr;
+    file outputs/rec_xfrmr.csv;
+    interval 60;
+    property power_in,power_out,current_in_A,current_out_A;
+}
+
+// Secondary triplex bus recorder.
+object recorder {
+    parent secondary_bus;
+    file outputs/rec_secondary_bus.csv;
+    interval 60;
+    property voltage_12,voltage_1,voltage_2;
+}
+
+
+// --- HOUSE 1 RECORDERS ------------------------------------------------------------------------------------------------------------------------------------------------
+// record meter for house 1 
+object recorder {
+    parent meter_house_1;
+    file outputs/rec_meter_house_1.csv;
+    interval 60;
+    property measured_real_power,measured_reactive_power,measured_power,voltage_12,voltage_1,voltage_2;
+}
+
+
+
+// record load for water heater 
+    object recorder {
+    parent wh_house_1;
+    file outputs/rec_wh_house_1.csv;
+    interval 60;
+    property temperature,actual_load, water_demand;
+
+    
+    };
+
+// --- HOUSE 2 RECORDERS ------------------------------------------------------------------------------------------------------------------------------------------------
+// record meter for house 2
+object recorder {
+    parent meter_house_2;
+    file outputs/rec_meter_house_2.csv;
+    interval 60;
+    property measured_real_power,measured_reactive_power,measured_power,voltage_12,voltage_1,voltage_2;
+}
+
+
+
+// record load for water heater 
+object recorder {
+    parent wh_house_2;
+    file outputs/rec_wh_house_2.csv;
+    interval 60;
+    property temperature,actual_load, water_demand;
+}
+
+// --- HOUSE 3 RECORDERS ------------------------------------------------------------------------------------------------------------------------------------------------
+// record meter for house 3
+object recorder {
+    parent meter_house_3;
+    file outputs/rec_meter_house_3.csv;
+    interval 60;
+    property measured_real_power,measured_reactive_power,measured_power,voltage_12,voltage_1,voltage_2;
+}
+
+// record load for water heater 
+object recorder {
+    parent wh_house_3;
+    file outputs/rec_wh_house_3.csv;
+    interval 60;
+    property temperature,actual_load, water_demand;
+}
+
