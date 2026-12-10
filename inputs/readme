@@ -1,0 +1,2 @@
+NOTE: I am actually using house_profile and water draw 80, 81 and 82 here. They are renamed so that project.glm can read them
+Additionally the headers on the house_profiles had to be removed so my code coul read them. Additionally, the second column was multiplied by 10^3 to get them from KVA to VA. 
