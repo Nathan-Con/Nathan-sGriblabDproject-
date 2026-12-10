@@ -1,0 +1,2 @@
+This is where gridlab CSVs are outputted. It is also where the matlab script (load_gridlab_csvs) hangs out. For all case's CSVs look in the CSV data folder.
+For the graphs outputted by matlab look in the various Graphs... folders. 
